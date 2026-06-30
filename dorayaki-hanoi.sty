@@ -1,0 +1,119 @@
+\NeedsTeXFormat{LaTeX2e}[2025-06-01]
+\ProvidesPackage{dorayaki-hanoi}[2026-06-29]
+
+\RequirePackage{tikz}
+\RequirePackage{xcolor}
+\usetikzlibrary{calc}
+
+\ExplSyntaxOn
+
+\debug_on:n{ all }
+
+% ハノイの塔の手順列
+\seq_clear_new:N \l__dorayaki_hanoi_movements_seq
+
+% ディスクを#1から#2へ動かす操作を`\l__dorayaki_hanoi_movements_seq`に追加
+\cs_new_protected:Nn \dorayaki_move_hanoi_disk:nn {%
+  \seq_put_right:Nn \l__dorayaki_hanoi_movements_seq { #1 , #2 }
+}
+
+% #1枚のディスクからなるハノイの塔を解く手順を生成
+\cs_new_protected:Nn \dorayaki_solve_hanoi:nnnn {%
+  \int_compare:nNnTF { #1 } > { 0 } {%
+    \dorayaki_solve_hanoi:nnnn{ #1 - 1 }{ #2 }{ #4 }{ #3 }
+    \dorayaki_move_hanoi_disk:nn{ #2 }{ #3 }
+    \dorayaki_solve_hanoi:nnnn{ #1 - 1 }{ #4 }{ #3 }{ #2 }
+  }{}
+}
+
+% ハノイの塔の操作途中の状態（ディスクの状態）を保持する
+\seq_new:N \l__dorayaki_disk_a_seq
+\seq_new:N \l__dorayaki_disk_b_seq
+\seq_new:N \l__dorayaki_disk_c_seq
+\dim_new:N \l__dorayaki_len_unit_dim
+\dim_new:N \l__dorayaki_line_width_dim
+\dim_new:N \l__dorayaki_disk_width_dim
+
+\cs_new_protected:Nn \__dorayaki_draw_one_hanoi_bar:Nnn {%
+  \coordinate (base left) at #2;
+  \coordinate (base right) at ($#2 + (#3 * 1.1, 0)$);
+  \coordinate (base middle) at ($(base left)!0.5!(base right)$);
+  \draw[draw=gray,line~width=\dim_use:N \l__dorayaki_line_width_dim] (base left) -- (base right);
+  \draw[draw=gray,line~width=\dim_use:N \l__dorayaki_line_width_dim] (base middle) -- ($(base middle) + (0, \fp_eval:n{ \dim_ratio:nn{ \l__dorayaki_disk_width_dim }{ \l__dorayaki_len_unit_dim } * (#3 + 1) })$);
+  \seq_map_indexed_inline:Nn #1 {%
+    \fp_set:Nn \l_tmpa_fp { \dim_ratio:nn{ \l__dorayaki_disk_width_dim }{ \l__dorayaki_len_unit_dim } }
+    \coordinate (disk left) at ($(base left) + (\fp_eval:n{ #3 * 0.55 - ##2 * 0.5 }, \fp_eval:n{ \l_tmpa_fp * ##1 })$);
+    \fp_set:Nn \l_tmpa_fp { \fp_eval:n{ ##2 / #3 } }
+    \definecolor{diskcolor}{rgb}{\fp_use:N \l_tmpa_fp, \fp_eval:n{ \l_tmpa_fp / 2 }, \fp_eval:n{ 1 - \l_tmpa_fp } }
+    \draw[draw=diskcolor,line~width=\dim_use:N \l__dorayaki_disk_width_dim] (disk left) -- ($(disk left) + (##2, 0)$);
+  }
+}
+
+\cs_new_protected:Nn \__dorayaki_hanoi_move_disk:nnNNN {%
+  \int_case:nnF { #1 } {%
+    { 1 }{ \seq_pop_right:NNF #3 \l_tmpa_int { \ClassError{ dorayaki-hanoi }{ bar~1~is~empty } } }
+    { 2 }{ \seq_pop_right:NNF #4 \l_tmpa_int { \ClassError{ dorayaki-hanoi }{ bar~2~is~empty } } }
+    { 3 }{ \seq_pop_right:NNF #5 \l_tmpa_int { \ClassError{ dorayaki-hanoi }{ bar~3~is~empty } } }
+  }{%
+    \ClassError{ dorayaki-hanoi }{ unknown~bar:~#1 }
+  }
+  \int_case:nnF { #2 } {%
+    { 1 }{ \seq_put_right:NV #3 \l_tmpa_int }
+    { 2 }{ \seq_put_right:NV #4 \l_tmpa_int }
+    { 3 }{ \seq_put_right:NV #5 \l_tmpa_int }
+  }{%
+    \ClassError{ dorayaki-hanoi }{ unknown~bar:~#2 }
+  }
+}
+
+% 操作列と引数（ディスクの枚数）をもとにTikZを利用してハノイの塔の状態遷移を描画する関数
+\cs_new_protected:Nn \dorayaki_draw_hanoi:nn {%
+  \seq_clear:N \l__dorayaki_disk_a_seq
+  \seq_clear:N \l__dorayaki_disk_b_seq
+  \seq_clear:N \l__dorayaki_disk_c_seq
+  \int_step_inline:nnn { 1 } { #1 } { \seq_put_left:Nn \l__dorayaki_disk_a_seq { ##1 } }
+  \seq_log:N \l__dorayaki_disk_a_seq
+  \dim_set:Nn \l__dorayaki_len_unit_dim { \dim_eval:n{ #2 / 3 / #1 } }
+  \dim_set:Nn \l__dorayaki_line_width_dim { \l__dorayaki_len_unit_dim / 2 }
+  \dim_set:Nn \l__dorayaki_disk_width_dim { \l__dorayaki_len_unit_dim * 3 / 4 }
+  \begin{frame} % サンプル用
+    \begin{center}
+      \begin{tikzpicture}[x=\dim_use:N \l__dorayaki_len_unit_dim,y=\dim_use:N \l__dorayaki_len_unit_dim]
+        \__dorayaki_draw_one_hanoi_bar:Nnn \l__dorayaki_disk_a_seq { (0, 0) } { #1 }
+        \__dorayaki_draw_one_hanoi_bar:Nnn \l__dorayaki_disk_b_seq { (\fp_eval:n{ #1 * 1.1 }, 0) } { #1 }
+        \__dorayaki_draw_one_hanoi_bar:Nnn \l__dorayaki_disk_c_seq { (\fp_eval:n{ #1 * 1.1 * 2 }, 0) } { #1 }
+      \end{tikzpicture}
+    \end{center}
+  \end{frame}
+  \seq_map_inline:Nn \l__dorayaki_hanoi_movements_seq {%
+    \int_compare:nNnTF { \clist_count:n { ##1 } } = { 2 } {%
+      \__dorayaki_hanoi_move_disk:nnNNN { \clist_item:nn { ##1 } { 1 } } { \clist_item:nn { ##1 } { 2 } } \l__dorayaki_disk_a_seq \l__dorayaki_disk_b_seq \l__dorayaki_disk_c_seq
+      % 上の部分とかぶってるし拡張性もないのであとで修正
+      \begin{frame} % サンプル用
+        \begin{center}
+          \begin{tikzpicture}[x=\dim_use:N \l__dorayaki_len_unit_dim,y=\dim_use:N \l__dorayaki_len_unit_dim]
+            \__dorayaki_draw_one_hanoi_bar:Nnn \l__dorayaki_disk_a_seq { (0, 0) } { #1 }
+            \__dorayaki_draw_one_hanoi_bar:Nnn \l__dorayaki_disk_b_seq { (\fp_eval:n{ #1 * 1.1 }, 0) } { #1 }
+            \__dorayaki_draw_one_hanoi_bar:Nnn \l__dorayaki_disk_c_seq { (\fp_eval:n{ #1 * 2.2 }, 0) } { #1 }
+          \end{tikzpicture}
+        \end{center}
+      \end{frame}
+    }{%
+      \ClassError{ dorayaki-hanoi }{ error }
+    }
+  }
+}
+
+% ------------------ 外部に公開する関数群 -----------------------
+
+% ハノイの塔を解いて保存
+\NewDocumentCommand{\solvehanoi}{ m }{%
+  \dorayaki_solve_hanoi:nnnn{ #1 }{ 1 }{ 2 }{ 3 }
+}
+
+\NewDocumentCommand{\drawhanoi}{mm}{%
+  \dorayaki_draw_hanoi:nn{#1}{#2}
+}
+
+\ExplSyntaxOff
+
