@@ -2,13 +2,29 @@
 
 \usepackage{dorayaki-hanoi}
 
+% スライドのスタイル指定
+\usetheme{Boadilla}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]{}
+\setbeamertemplate{footline}{}
+
 \begin{document}
 
-\newcommand{\disknum}{10}
+% ディスクの枚数
+\NewDocumentCommand{\disknum}{}{9}
+% ディスクの枚数を設定
+\sethanoidisknum{\disknum}
 
-\solvehanoi{\disknum}
+% ハノイの塔を解く
+\solvehanoi
 
-\drawhanoi{\disknum}{9cm}
+% 手順をフレームごとに描画
+\drawhanoiprocedureframes{
+  size=8cm,
+  before = { \frametitle{\insertframenumber/\inserttotalframenumber}\begin{center} },
+  after = { \end{center} },
+}
   
 \end{document}
 
